@@ -67,7 +67,8 @@ security:
 
 # gitleaks opens no .penpot archive, even with --max-archive-depth, and TruffleHog skips them
 # (nightly): every version in the history is unpacked and piped to gitleaks (#151). `unzip -t` first:
-# sh has no pipefail, so a corrupt archive would otherwise pass.
+# sh has no pipefail, so a corrupt archive would otherwise pass. A blob is listed under one name only:
+# commit an archive as .penpot from the start, never renamed from another extension.
 # Secrets in the whole git history (the former gitleaks workflow), .penpot archives unpacked
 secrets:
     #!/bin/sh
@@ -75,6 +76,7 @@ secrets:
     gitleaks git --redact --no-banner .
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
+    trap 'exit 130' INT TERM
     git rev-list --all --objects > "$tmp/objects"
     grep '\.penpot$' "$tmp/objects" | while read -r blob path; do
         echo "secrets: $path ($blob)"
@@ -154,8 +156,8 @@ merge pr:
 # (#123, agents-skills#427): new CVEs against the unchanged lockfile (pnpm audit, Trivy fs), deep
 # secret history (gitleaks, TruffleHog; .trufflehog-exclude keeps out the pin-file test, whose fixture
 # URLs trip the URI detector, and the .penpot files, whose object ids trip the Dockerhub one) fail it;
-# `just check` and toolchain drift only warn. `mise outdated` exits 0 whatever it finds and still lists the global ~/.tool-versions under --no-global, so the
-# drift keeps the mise.toml rows (`--bump`: without it exact pins report nothing; Node is pinned to
+# `just check` and toolchain drift only warn. `mise outdated` exits 0 whatever it finds and still
+# lists the global ~/.tool-versions under --no-global, so the drift keeps the mise.toml rows (`--bump`: without it exact pins report nothing; Node is pinned to
 # 22 on purpose, so its row is dropped, like pnpm's, which follows package.json#packageManager).
 # L3 — nightly on a clean origin/main worktree: audit, Trivy, gitleaks, TruffleHog fail; check, drift warn
 nightly:
