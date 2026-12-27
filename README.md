@@ -143,7 +143,7 @@ says why.
 `just fast` runs on every commit (staged files), `just check` on every push, `just gate` before
 every merge (`just merge <pr>` refuses a head without its attestation), `just nightly` from a
 systemd user timer (`scripts/systemd/`: Trivy, TruffleHog, toolchain drift). System tools:
-`xvfb-run` for the smoke, `sonar-scanner` for the gate, `gh` and `ssh-keygen` for the attestation,
+`xvfb-run` for the smoke, `unzip` for the secrets scan, `python3` for the CI tests, `sonar-scanner` for the gate, `gh` and `ssh-keygen` for the attestation,
 `notify-send` for the nightly alert, Docker optional.
 
 ## Conception

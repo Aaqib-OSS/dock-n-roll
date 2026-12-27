@@ -9,12 +9,14 @@
 # and a head without attestation and merges with --merge --match-head-commit; sonar refuses a missing
 # or stale coverage report and a missing token; node-guard refuses the wrong Node major; L0
 # (`just fast`) passes a clean staged change but refuses a staged secret, typo and shell warning.
-# Needs mise, just, lefthook, gitleaks, typos, shellcheck (the tool wordings asserted are pinned by
-# mise.lock):
+# Needs mise, just, lefthook, gitleaks, typos, shellcheck, unzip, python3 (the tool wordings
+# asserted are pinned by mise.lock):
 #   mise x -- sh scripts/test-local-ci.sh
 set -e
 # A hook (pre-push runs `just check`) exports these; they would aim git at the outer repository.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+# A real token in the caller's shell would defeat the "no token" case and end up in the printed log.
+unset SONAR_TOKEN
 # The throwaway repositories must not inherit the machine's signing, hooks or URL rewrites.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 
@@ -27,7 +29,7 @@ fail() { echo "FAIL $1"; exit 1; }
 
 # `mise x --` puts the tools on PATH but not mise itself (hooks and the throwaway repo need it).
 command -v mise > /dev/null || { [ -x "$HOME/.local/bin/mise" ] && PATH="$HOME/.local/bin:$PATH" && export PATH || true; }
-for bin in mise just lefthook gitleaks typos shellcheck; do
+for bin in mise just lefthook gitleaks typos shellcheck unzip python3; do
   command -v "$bin" > /dev/null || fail "$bin not on PATH"
 done
 
@@ -156,6 +158,14 @@ box_run 1 "sonar: no token" "no token" -- env HOME="$box" "$real_just" sonar
 no_line sonar-scanner "sonar ran the scanner without a token"
 box_run 0 "sonar: scan with the gate wait" "sonar-scanner -Dsonar.host.url=http://localhost:9000 -Dsonar.qualitygate.wait=true token=t0k" -- env HOME="$box" SONAR_TOKEN=t0k "$real_just" sonar
 grep -q 't0k' "$work/out" && fail "sonar printed the token"; ok
+
+# secrets: gitleaks reads no archive in the git history, so the recipe unpacks each tracked .penpot
+# file (#151). The fake token is split here, or gitleaks would flag this script.
+penpot() { mkdir -p files && printf '{"token": "%s"}\n' "$1" > files/a.json && rm -f x.penpot && python3 -m zipfile -c x.penpot files/a.json && rm -r files && git add x.penpot; }
+penpot none && box_run 0 "secrets: clean .penpot file" - -- "$real_just" secrets
+penpot "$(printf 'ghp%s' _Zq7Xw2Vb9Kt4Rn8Ym3Pc6Hd1Jf5Lg0SaBeUo)" && box_run 1 "secrets: token inside a .penpot file" "leaks found: 1" -- "$real_just" secrets
+echo broken > x.penpot && box_run 9 "secrets: unreadable .penpot file (unzip exit code)" "x.penpot" -- "$real_just" secrets
+git rm -qf x.penpot
 
 # node-guard: the wrong major is refused before any step runs.
 echo 99.0.0 > .nvmrc

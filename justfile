@@ -65,9 +65,12 @@ security:
     EIO_BACKEND=posix {{semgrep}} scan --config p/javascript --config p/typescript --config p/react --error --metrics=off --quiet -j 4 src e2e scripts
     pnpm run audit # the threshold lives in package.json
 
-# Secrets in the whole git history (the former gitleaks workflow)
+# gitleaks reads no archive in the history, even with --max-archive-depth, and `gitleaks dir` skips
+# .penpot files: their content is unpacked and piped to it (#151). TruffleHog skips them (nightly).
+# Secrets in the whole git history (the former gitleaks workflow) and in the tracked .penpot files
 secrets:
     gitleaks git --redact --no-banner .
+    for f in $(git ls-files '*.penpot'); do unzip -tqq "$f"; unzip -p "$f" | gitleaks stdin --redact --no-banner; done
 
 # L1 — pre-push (< 3 min)
 check: lint test security secrets
@@ -138,8 +141,8 @@ merge pr:
 
 # L3 — nightly, systemd user timer (no time budget), run by the unit in a clean origin/main worktree
 # (#123, agents-skills#427): new CVEs against the unchanged lockfile (pnpm audit, Trivy fs), deep
-# secret history (gitleaks, TruffleHog; .trufflehog-exclude keeps the pin-file test out: its fixture
-# URLs trip the URI detector) fail it; `just check` and toolchain drift only warn. `mise outdated`
+# secret history (gitleaks, TruffleHog; .trufflehog-exclude keeps out the pin-file test, whose fixture
+# URLs trip the URI detector, and the .penpot files, whose object ids do) fail it; `just check` and toolchain drift only warn. `mise outdated`
 # exits 0 whatever it finds and still lists the global ~/.tool-versions under --no-global, so the
 # drift keeps the mise.toml rows (`--bump`: without it exact pins report nothing; Node is pinned to
 # 22 on purpose, so its row is dropped, like pnpm's, which follows package.json#packageManager).
