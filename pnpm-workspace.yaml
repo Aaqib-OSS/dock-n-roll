@@ -14,3 +14,12 @@ overrides:
   "undici@>=6.23.0 <6.29.1": "6.29.1"
   # GHSA-mrhx-c7xc-m3w5, via eslint-plugin-react-hooks.
   "zod@<4.6.6": "4.6.7"
+  # 21 high advisories are fixed in tar 8 only, via electron-builder (^7.5.7) and node-gyp (#151).
+  # electron-builder's calls (`create`, `extract` with `file`) still work. node-gyp's header download
+  # does not: it pipes into `extract()`, which returns a promise in tar 8. Harmless while no
+  # dependency is a native module; revisit before adding one.
+  "tar@<8.0.2": "8.1.10"
+  # GHSA-w3gc-668g-rf8f, via electron-builder and eslint.
+  "cross-spawn@<7.1.1": "7.1.2"
+  # GHSA-37g9-w4hg-h9qr, via happy-dom.
+  "ws@>=8.0.0 <8.23.0": "8.23.4"
