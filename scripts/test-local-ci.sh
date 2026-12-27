@@ -7,7 +7,8 @@
 # behind the base or unpushed, runs check → sonar → smoke → attestation in that order and attests
 # nothing when a step fails or HEAD moved (agents-skills ADR-0003); merge refuses a non-numeric PR
 # and a head without attestation and merges with --merge --match-head-commit; sonar refuses a missing
-# or stale coverage report and a missing token; node-guard refuses the wrong Node major; L0
+# or stale coverage report and a missing token; secrets opens every .penpot version in the history and
+# refuses a token or a corrupt archive; node-guard refuses the wrong Node major; L0
 # (`just fast`) passes a clean staged change but refuses a staged secret, typo and shell warning.
 # Needs mise, just, lefthook, gitleaks, typos, shellcheck, unzip, python3 (the tool wordings
 # asserted are pinned by mise.lock):
@@ -159,13 +160,17 @@ no_line sonar-scanner "sonar ran the scanner without a token"
 box_run 0 "sonar: scan with the gate wait" "sonar-scanner -Dsonar.host.url=http://localhost:9000 -Dsonar.qualitygate.wait=true token=t0k" -- env HOME="$box" SONAR_TOKEN=t0k "$real_just" sonar
 grep -q 't0k' "$work/out" && fail "sonar printed the token"; ok
 
-# secrets: gitleaks reads no archive in the git history, so the recipe unpacks each tracked .penpot
-# file (#151). The fake token is split here, or gitleaks would flag this script.
-penpot() { mkdir -p files && printf '{"token": "%s"}\n' "$1" > files/a.json && rm -f x.penpot && python3 -m zipfile -c x.penpot files/a.json && rm -r files && git add x.penpot; }
-penpot none && box_run 0 "secrets: clean .penpot file" - -- "$real_just" secrets
+# secrets: gitleaks opens no .penpot archive, so the recipe unpacks every version in the history,
+# newest first (#151): the token is caught in the latest version and still caught once replaced. The
+# fake token is split here, or gitleaks would flag this script.
+commit_penpot() { git add 'a b.penpot' && git commit -qm 'chore: penpot' --no-verify; }
+penpot() { mkdir -p files && printf '{"token": "%s"}\n' "$1" > files/a.json && rm -f 'a b.penpot' && python3 -m zipfile -c 'a b.penpot' files/a.json && rm -r files && commit_penpot; }
+penpot none && box_run 0 "secrets: clean .penpot file" "a b.penpot" -- "$real_just" secrets
 penpot "$(printf 'ghp%s' _Zq7Xw2Vb9Kt4Rn8Ym3Pc6Hd1Jf5Lg0SaBeUo)" && box_run 1 "secrets: token inside a .penpot file" "leaks found: 1" -- "$real_just" secrets
-echo broken > x.penpot && box_run 9 "secrets: unreadable .penpot file (unzip exit code)" "x.penpot" -- "$real_just" secrets
-git rm -qf x.penpot
+penpot replaced && box_run 1 "secrets: token inside an older .penpot version" "leaks found: 1" -- "$real_just" secrets
+git reset -q --hard origin/main
+echo broken > 'a b.penpot' && commit_penpot && box_run 9 "secrets: unreadable .penpot file (unzip exit code)" "a b.penpot" -- "$real_just" secrets
+git reset -q --hard origin/main
 
 # node-guard: the wrong major is refused before any step runs.
 echo 99.0.0 > .nvmrc

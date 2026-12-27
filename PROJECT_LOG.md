@@ -689,8 +689,8 @@ Sensitivity: C and A stay top two and G last under value 45 or effort 35; E pass
 
 - Owner decision 2026-12-26: the full audit and redesign continue epic #134, extended (MCDA 440, vs 335 for a restart from a blank page and 255 for direct UI fixes; weights 30/25/20/15/10). Order: this fix, PR #147, whole-project audit, #131, UX test bench, #137 to #142, prototype and tests, specification, code, design QA. The brief and the audit #136 are kept and amended.
 - Found: no PR could merge, `pnpm audit` had 2 critical and 25 high advisories, all in build and test tooling (`--prod` clean). The nightly had been red since 2026-11-20 (TruffleHog) and 2026-12-02 (advisories).
-- Dependencies: vite 8.4.4; overrides tar 8.1.10, cross-spawn 7.1.2, ws 8.23.4, each at least 5 days old. tar 8 is forced over the `^7.5.7` of electron-builder 26.18.0, the latest release: to drop once it moves.
-- TruffleHog: both hits were the same Penpot page id. `.penpot` files are excluded there, and `just secrets` pipes their unpacked content to gitleaks. A planted fake token showed that `gitleaks git --max-archive-depth` and `gitleaks dir` both miss it.
+- Dependencies: vite 8.4.4; overrides tar 8.1.10, cross-spawn 7.1.2, ws 8.23.4, each at least 5 days old. tar 8 is forced over the `^7.5.7` of electron-builder 26.18.0, the latest release: to drop once it moves. Limit: node-gyp's header download fails under tar 8, so revisit before adding a native dependency (none today). `pnpm dist` with an empty electron-builder cache passes: tar 8 extracts its tool archives.
+- TruffleHog: both hits were the same Penpot page id. `.penpot` files are excluded there, and `just secrets` pipes the unpacked content of every version in the history to gitleaks. A planted fake token showed that `gitleaks git --max-archive-depth` and `gitleaks dir` both miss it.
 - `scripts/test-local-ci.sh` printed the caller's `SONAR_TOKEN` when that variable was exported; it now unsets it.
 - Eight moderate advisories remain (minimatch, semver), under the threshold.
 - Next: owner decision on PR #147.
